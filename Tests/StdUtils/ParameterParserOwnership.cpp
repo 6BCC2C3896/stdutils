@@ -241,6 +241,10 @@ static int test_negative_argc_public_count(void)
 {
 	g_argc = -1;
 	g_crt_argv = g_argv;
+	g_startup_result = 0;
+	g_startup_output_mask = 7;
+	g_startup_argc = -1;
+	g_startup_argv = g_argv;
 	return (commandline_get_cnt() == -1) ? 0 : 1;
 }
 
