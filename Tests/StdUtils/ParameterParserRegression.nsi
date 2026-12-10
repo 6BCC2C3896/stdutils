@@ -56,6 +56,13 @@ parameter_count_ok:
   !insertmacro AssertEqual "$R2" "error" "ParameterStr negative index must fail"
   ${StdUtils.ParameterStr} $R2 -2147483648
   !insertmacro AssertEqual "$R2" "error" "ParameterStr INT_MIN index must fail"
+
+  ${StdUtils.GetAllParameters} $R4 0
+  StrCmp $R4 "error" 0 +2
+  Abort "GetAllParameters returned error"
+  StrCmp $R4 "" 0 +2
+  Abort "GetAllParameters returned empty with supplied installer arguments"
+
   ${StdUtils.ParameterStr} $R2 2147483647
   !insertmacro AssertEqual "$R2" "error" "ParameterStr INT_MAX index must fail"
 
