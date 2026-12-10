@@ -195,6 +195,22 @@ static int test_success_status_requires_valid_shape(void)
 	return 0;
 }
 
+static int test_negative_argc_rejected(void)
+{
+	int argc = 73;
+	TCHAR **argv = g_argv;
+	g_argc = 0;
+	g_crt_argv = NULL;
+	g_startup_result = 0;
+	g_startup_output_mask = 7;
+	g_startup_argc = -1;
+	g_startup_argv = g_argv;
+	if(get_mainargs(&argc, &argv)) return 1;
+	if((argc != 73) || (argv != g_argv)) return 2;
+	g_startup_argc = 7;
+	return 0;
+}
+
 static int test_parser_semantics_and_bounds(void)
 {
 	TCHAR value[32] = { 0 };
@@ -296,7 +312,7 @@ int TEST_MAIN(void)
 		}
 		else if(TEST_STR_CMP(selected_test, T("invalid-argc")) == 0)
 		{
-			rc = test_success_status_requires_valid_shape();
+			rc = test_negative_argc_rejected();
 		}
 		else if(TEST_STR_CMP(selected_test, T("raw-index")) == 0)
 		{
