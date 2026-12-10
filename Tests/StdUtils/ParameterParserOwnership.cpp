@@ -1,0 +1,193 @@
+#include <Windows.h>
+#include <limits.h>
+#include <stdio.h>
+#include <string.h>
+#include <wchar.h>
+
+typedef struct { int newmode; } _startupinfo;
+static int g_argc = 0;
+static int g_startup_calls = 0;
+static int g_startup_result = 0;
+static bool g_write_startup_outputs = true;
+
+#ifdef UNICODE
+static wchar_t g_program[] = L"fixture.exe";
+static wchar_t g_probe[] = L"/probe=value";
+static wchar_t g_duplicate[] = L"--probe=second";
+static wchar_t g_equals[] = L"--double=a=b";
+static wchar_t g_empty[] = L"/empty=";
+static wchar_t g_flag[] = L"/flag";
+static wchar_t g_omega[] = L"/unicode=\x03A9";
+static wchar_t *g_argv[] = { g_program, g_probe, g_equals, g_empty, g_flag, g_omega, g_duplicate, NULL };
+static wchar_t *g_envp[] = { NULL };
+#else
+static char g_program[] = "fixture.exe";
+static char g_probe[] = "/probe=value";
+static char g_duplicate[] = "--probe=second";
+static char g_equals[] = "--double=a=b";
+static char g_empty[] = "/empty=";
+static char g_flag[] = "/flag";
+static char g_omega[] = "/unicode=ok";
+static char *g_argv[] = { g_program, g_probe, g_equals, g_empty, g_flag, g_omega, g_duplicate, NULL };
+static char *g_envp[] = { NULL };
+#endif
+
+static TCHAR **g_crt_argv = NULL;
+
+#define __MSVC_FUNC_H__
+#pragma warning(push)
+#pragma warning(disable:4273) // Test definitions intentionally replace imported CRT accessors.
+#ifdef UNICODE
+extern "C" int *__cdecl __p___argc(void) { return &g_argc; }
+extern "C" wchar_t ***__cdecl __p___wargv(void) { return &g_crt_argv; }
+extern "C" int __cdecl __wgetmainargs(int *argc, wchar_t ***argv, wchar_t ***envp, int, _startupinfo *)
+#else
+extern "C" int *__cdecl __p___argc(void) { return &g_argc; }
+extern "C" char ***__cdecl __p___argv(void) { return &g_crt_argv; }
+extern "C" int __cdecl __getmainargs(int *argc, char ***argv, char ***envp, int, _startupinfo *)
+#endif
+{
+	++g_startup_calls;
+	if(g_write_startup_outputs)
+	{
+		*argc = 7;
+		*argv = g_argv;
+		*envp = g_envp;
+	}
+	return g_startup_result;
+}
+#pragma warning(pop)
+
+#include "../../Contrib/StdUtils/src/ParameterParser.cpp"
+
+RTL_CRITICAL_SECTION g_pStdUtilsMutex;
+
+#ifdef UNICODE
+bool wcs_whitespace(const wchar_t c) { return (c == L' ') || (c == L'\t'); }
+const wchar_t *wcstrim_left(const wchar_t *const input)
+{
+	const wchar_t *result = input;
+	while(wcs_whitespace(*result)) ++result;
+	return result;
+}
+#define TEST_MAIN wmain
+#define TEST_STR_CMP wcscmp
+#else
+bool str_whitespace(const char c) { return (c == ' ') || (c == '\t'); }
+const char *strtrim_left(const char *const input)
+{
+	const char *result = input;
+	while(str_whitespace(*result)) ++result;
+	return result;
+}
+#define TEST_MAIN main
+#define TEST_STR_CMP strcmp
+#endif
+
+static int test_existing_crt_snapshot(void)
+{
+	g_argc = 7;
+	g_crt_argv = g_argv;
+	int argc = 0;
+	TCHAR **argv = NULL;
+	if(!get_mainargs(&argc, &argv)) return 1;
+	return ((argc == 7) && (argv == g_argv) && (g_startup_calls == 0)) ? 0 : 2;
+}
+
+static int test_successful_initialization(void)
+{
+	g_argc = 0;
+	g_crt_argv = NULL;
+	g_startup_result = 0;
+	g_write_startup_outputs = true;
+	int argc = -7;
+	TCHAR **argv = NULL;
+	if(!get_mainargs(&argc, &argv)) return 1;
+	if((argc != 7) || (argv != g_argv) || (g_startup_calls != 1)) return 2;
+	return 0;
+}
+
+static int test_failure_does_not_publish_outputs(void)
+{
+	g_argc = 0;
+	g_crt_argv = NULL;
+	g_startup_result = -1;
+	g_write_startup_outputs = true;
+	int argc = 73;
+	TCHAR **argv = reinterpret_cast<TCHAR **>(1);
+	if(get_mainargs(&argc, &argv)) return 1;
+	if((argc != 73) || (argv != reinterpret_cast<TCHAR **>(1))) return 2;
+	return 0;
+}
+
+static int test_success_after_controlled_empty_failure(void)
+{
+	int argc = 73;
+	TCHAR **argv = reinterpret_cast<TCHAR **>(1);
+	g_argc = 0;
+	g_crt_argv = NULL;
+	g_startup_result = -1;
+	g_write_startup_outputs = false;
+	if(get_mainargs(&argc, &argv)) return 1;
+	if((argc != 73) || (argv != reinterpret_cast<TCHAR **>(1))) return 2;
+
+	// Reset the fake CRT globals before the next call. This does not assert
+	// that the real CRT can be retried after a partial initialization failure.
+	g_argc = 0;
+	g_crt_argv = NULL;
+	g_startup_result = 0;
+	g_write_startup_outputs = true;
+	if(!get_mainargs(&argc, &argv)) return 3;
+	if((argc != 7) || (argv != g_argv)) return 4;
+	return 0;
+}
+
+static int test_parser_semantics_and_bounds(void)
+{
+	TCHAR value[32] = { 0 };
+	if(!commandline_get_arg(T("probe"), value, _countof(value)) || TEST_STR_CMP(value, T("value"))) return 1;
+	if(!commandline_get_arg(T("PROBE"), value, _countof(value)) || TEST_STR_CMP(value, T("value"))) return 2;
+	if(!commandline_get_arg(T("double"), value, _countof(value)) || TEST_STR_CMP(value, T("a=b"))) return 3;
+	if(!commandline_get_arg(T("empty"), value, _countof(value)) || value[0] != T('\0')) return 4;
+	if(!commandline_get_arg(T("flag"), value, _countof(value)) || value[0] != T('\0')) return 5;
+	if(commandline_get_arg(T("missing"), value, _countof(value))) return 6;
+#ifdef UNICODE
+	if(!commandline_get_arg(T("unicode"), value, _countof(value)) || TEST_STR_CMP(value, T("\x03A9"))) return 7;
+#else
+	if(!commandline_get_arg(T("unicode"), value, _countof(value)) || TEST_STR_CMP(value, T("ok"))) return 7;
+#endif
+	if(commandline_get_cnt() != 6) return 8;
+	if(!commandline_get_raw(0, value, _countof(value)) || TEST_STR_CMP(value, T("/probe=value"))) return 9;
+	if(!commandline_get_raw(5, value, _countof(value)) || TEST_STR_CMP(value, T("--probe=second"))) return 10;
+	if(commandline_get_raw(-1, value, _countof(value))) return 11;
+	if(commandline_get_raw(6, value, _countof(value))) return 12;
+	if(commandline_get_raw(INT_MAX, value, _countof(value))) return 13;
+	if(commandline_get_raw(0, NULL, 0)) return 14;
+	if(commandline_get_raw(0, value, 0)) return 15;
+
+	struct guarded_buffer { TCHAR before; TCHAR value[1]; TCHAR after; } guarded;
+	guarded.before = T('L'); guarded.value[0] = T('x'); guarded.after = T('R');
+	if(!commandline_get_raw(0, guarded.value, _countof(guarded.value))) return 16;
+	if((guarded.value[0] != T('\0')) || (guarded.before != T('L')) || (guarded.after != T('R'))) return 17;
+	return 0;
+}
+
+int TEST_MAIN(void)
+{
+	InitializeCriticalSection(&g_pStdUtilsMutex);
+	int rc = test_existing_crt_snapshot();
+	if(!rc) rc = test_successful_initialization();
+	if(!rc) rc = test_failure_does_not_publish_outputs();
+	if(!rc) rc = test_success_after_controlled_empty_failure();
+	g_argc = 7;
+	g_crt_argv = g_argv;
+	if(!rc) rc = test_parser_semantics_and_bounds();
+	DeleteCriticalSection(&g_pStdUtilsMutex);
+	if(rc)
+	{
+		fprintf(stderr, "ParameterParser ownership/bounds regression failed: %d\n", rc);
+		return rc;
+	}
+	puts("ParameterParser current-upstream snapshot, semantics and bounds passed");
+	return 0;
+}
