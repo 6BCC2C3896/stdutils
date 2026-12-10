@@ -9,6 +9,7 @@ static int g_argc = 0;
 static int g_startup_calls = 0;
 static int g_startup_result = 0;
 static bool g_write_startup_outputs = true;
+static int g_startup_argc = 7;
 
 #ifdef UNICODE
 static wchar_t g_program[] = L"fixture.exe";
@@ -20,6 +21,7 @@ static wchar_t g_flag[] = L"/flag";
 static wchar_t g_omega[] = L"/unicode=\x03A9";
 static wchar_t *g_argv[] = { g_program, g_probe, g_equals, g_empty, g_flag, g_omega, g_duplicate, NULL };
 static wchar_t *g_envp[] = { NULL };
+static TCHAR **g_startup_argv = g_argv;
 #else
 static char g_program[] = "fixture.exe";
 static char g_probe[] = "/probe=value";
@@ -30,6 +32,7 @@ static char g_flag[] = "/flag";
 static char g_omega[] = "/unicode=ok";
 static char *g_argv[] = { g_program, g_probe, g_equals, g_empty, g_flag, g_omega, g_duplicate, NULL };
 static char *g_envp[] = { NULL };
+static TCHAR **g_startup_argv = g_argv;
 #endif
 
 static TCHAR **g_crt_argv = NULL;
@@ -50,9 +53,14 @@ extern "C" int __cdecl __getmainargs(int *argc, char ***argv, char ***envp, int,
 	++g_startup_calls;
 	if(g_write_startup_outputs)
 	{
-		*argc = 7;
-		*argv = g_argv;
+		*argc = g_startup_argc;
+		*argv = g_startup_argv;
 		*envp = g_envp;
+		if(g_startup_result == 0)
+		{
+			g_argc = g_startup_argc;
+			g_crt_argv = g_startup_argv;
+		}
 	}
 	return g_startup_result;
 }
@@ -142,6 +150,38 @@ static int test_success_after_controlled_empty_failure(void)
 	return 0;
 }
 
+static int test_success_status_requires_valid_shape(void)
+{
+	int argc = 73;
+	TCHAR **argv = reinterpret_cast<TCHAR **>(1);
+	g_argc = 0;
+	g_crt_argv = NULL;
+	g_startup_result = 0;
+	g_write_startup_outputs = true;
+	g_startup_argc = 0;
+	g_startup_argv = g_argv;
+	if(get_mainargs(&argc, &argv)) return 1;
+	if((argc != 73) || (argv != reinterpret_cast<TCHAR **>(1))) return 2;
+
+	g_argc = 0;
+	g_crt_argv = NULL;
+	g_startup_argc = 7;
+	g_startup_argv = NULL;
+	if(get_mainargs(&argc, &argv)) return 3;
+	if((argc != 73) || (argv != reinterpret_cast<TCHAR **>(1))) return 4;
+
+	g_argc = 0;
+	g_crt_argv = NULL;
+	g_startup_argc = -1;
+	g_startup_argv = g_argv;
+	if(get_mainargs(&argc, &argv)) return 5;
+	if((argc != 73) || (argv != reinterpret_cast<TCHAR **>(1))) return 6;
+
+	g_startup_argc = 7;
+	g_startup_argv = g_argv;
+	return 0;
+}
+
 static int test_parser_semantics_and_bounds(void)
 {
 	TCHAR value[32] = { 0 };
@@ -179,6 +219,7 @@ int TEST_MAIN(void)
 	if(!rc) rc = test_successful_initialization();
 	if(!rc) rc = test_failure_does_not_publish_outputs();
 	if(!rc) rc = test_success_after_controlled_empty_failure();
+	if(!rc) rc = test_success_status_requires_valid_shape();
 	g_argc = 7;
 	g_crt_argv = g_argv;
 	if(!rc) rc = test_parser_semantics_and_bounds();
