@@ -267,18 +267,60 @@ static int test_concurrent_first_snapshot(void)
 	return (g_startup_calls == 1) ? 0 : 3;
 }
 
-int TEST_MAIN(void)
+static int test_raw_index_intmax(void)
 {
-	InitializeCriticalSection(&g_pStdUtilsMutex);
-	int rc = test_existing_crt_snapshot();
-	if(!rc) rc = test_successful_initialization();
-	if(!rc) rc = test_partial_initialization_outputs();
-	if(!rc) rc = test_success_after_controlled_empty_failure();
-	if(!rc) rc = test_success_status_requires_valid_shape();
 	g_argc = 7;
 	g_crt_argv = g_argv;
-	if(!rc) rc = test_parser_semantics_and_bounds();
-	if(!rc) rc = test_concurrent_first_snapshot();
+	TCHAR value[32] = { 0 };
+	return commandline_get_raw(INT_MAX, value, _countof(value)) ? 1 : 0;
+}
+
+static int test_raw_null_destination(void)
+{
+	g_argc = 7;
+	g_crt_argv = g_argv;
+	return commandline_get_raw(0, NULL, 8) ? 1 : 0;
+}
+
+int TEST_MAIN(const int argc, TCHAR **const argv)
+{
+	InitializeCriticalSection(&g_pStdUtilsMutex);
+	int rc = 0;
+	if(argc > 1)
+	{
+		if(TEST_STR_CMP(argv[1], T("snapshot")) == 0)
+		{
+			rc = test_partial_initialization_outputs();
+		}
+		else if(TEST_STR_CMP(argv[1], T("invalid-argc")) == 0)
+		{
+			rc = test_success_status_requires_valid_shape();
+		}
+		else if(TEST_STR_CMP(argv[1], T("raw-index")) == 0)
+		{
+			rc = test_raw_index_intmax();
+		}
+		else if(TEST_STR_CMP(argv[1], T("raw-buffer")) == 0)
+		{
+			rc = test_raw_null_destination();
+		}
+		else
+		{
+			rc = 99;
+		}
+	}
+	else
+	{
+		rc = test_existing_crt_snapshot();
+		if(!rc) rc = test_successful_initialization();
+		if(!rc) rc = test_partial_initialization_outputs();
+		if(!rc) rc = test_success_after_controlled_empty_failure();
+		if(!rc) rc = test_success_status_requires_valid_shape();
+		g_argc = 7;
+		g_crt_argv = g_argv;
+		if(!rc) rc = test_parser_semantics_and_bounds();
+		if(!rc) rc = test_concurrent_first_snapshot();
+	}
 	DeleteCriticalSection(&g_pStdUtilsMutex);
 	if(rc)
 	{
