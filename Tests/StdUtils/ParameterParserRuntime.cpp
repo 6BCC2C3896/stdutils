@@ -99,6 +99,7 @@ int _tmain(const int argc, TCHAR **const argv)
 		}
 		TCHAR resolved[MAX_PATH] = {};
 		if(!GetModuleFileName(plugin, resolved, _countof(resolved))) return 11;
+		_tprintf(_T("round %d loaded %s\n"), round, resolved);
 		const parameter_count_t parameter_count = reinterpret_cast<parameter_count_t>(GetProcAddress(plugin, "ParameterCnt"));
 		if(!parameter_count) return 12;
 

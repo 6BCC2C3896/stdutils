@@ -33,6 +33,8 @@ Section
   !insertmacro AssertEqual "$R0" "first" "first duplicate wins"
   ${StdUtils.GetParameter} $R0 "EQ" "fallback-value"
   !insertmacro AssertEqual "$R0" "a=b" "case insensitive name and first equals split"
+  ${StdUtils.GetParameter} $R0 "spaced" "fallback-value"
+  !insertmacro AssertEqual "$R0" "left side" "quoted value containing spaces"
 
   ${StdUtils.ParameterCnt} $R0
   StrCmp $R0 "error" 0 +2
@@ -43,8 +45,7 @@ parameter_count_fail:
 parameter_count_ok:
   IntOp $R1 $R0 - 1
   ${StdUtils.ParameterStr} $R2 $R1
-  StrCmp $R2 "error" 0 +2
-  Abort "last valid ParameterStr index failed"
+  !insertmacro AssertEqual "$R2" "" "empty raw argument token"
   ${StdUtils.ParameterStr} $R2 $R0
   !insertmacro AssertEqual "$R2" "error" "ParameterStr count index must fail"
   ${StdUtils.ParameterStr} $R2 -1

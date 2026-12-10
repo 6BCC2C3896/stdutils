@@ -8,7 +8,7 @@ typedef struct { int newmode; } _startupinfo;
 static int g_argc = 0;
 static int g_startup_calls = 0;
 static int g_startup_result = 0;
-static bool g_write_startup_outputs = true;
+static int g_startup_output_mask = 7;
 static bool g_delay_startup = false;
 static int g_startup_argc = 7;
 
@@ -53,16 +53,13 @@ extern "C" int __cdecl __getmainargs(int *argc, char ***argv, char ***envp, int,
 {
 	++g_startup_calls;
 	if(g_delay_startup) Sleep(1);
-	if(g_write_startup_outputs)
+	if(g_startup_output_mask & 1) *argc = g_startup_argc;
+	if(g_startup_output_mask & 2) *argv = g_startup_argv;
+	if(g_startup_output_mask & 4) *envp = g_envp;
+	if((g_startup_result == 0) && ((g_startup_output_mask & 3) == 3))
 	{
-		*argc = g_startup_argc;
-		*argv = g_startup_argv;
-		*envp = g_envp;
-		if(g_startup_result == 0)
-		{
-			g_argc = g_startup_argc;
-			g_crt_argv = g_startup_argv;
-		}
+		g_argc = g_startup_argc;
+		g_crt_argv = g_startup_argv;
 	}
 	return g_startup_result;
 }
@@ -109,7 +106,7 @@ static int test_successful_initialization(void)
 	g_argc = 0;
 	g_crt_argv = NULL;
 	g_startup_result = 0;
-	g_write_startup_outputs = true;
+	g_startup_output_mask = 7;
 	int argc = -7;
 	TCHAR **argv = NULL;
 	if(!get_mainargs(&argc, &argv)) return 1;
@@ -119,14 +116,17 @@ static int test_successful_initialization(void)
 
 static int test_failure_does_not_publish_outputs(void)
 {
-	g_argc = 0;
-	g_crt_argv = NULL;
-	g_startup_result = -1;
-	g_write_startup_outputs = true;
-	int argc = 73;
-	TCHAR **argv = reinterpret_cast<TCHAR **>(1);
-	if(get_mainargs(&argc, &argv)) return 1;
-	if((argc != 73) || (argv != reinterpret_cast<TCHAR **>(1))) return 2;
+	for(int mask = 0; mask < 8; ++mask)
+	{
+		g_argc = 0;
+		g_crt_argv = NULL;
+		g_startup_result = -1;
+		g_startup_output_mask = mask;
+		int argc = 73;
+		TCHAR **argv = reinterpret_cast<TCHAR **>(1);
+		if(get_mainargs(&argc, &argv)) return 1;
+		if((argc != 73) || (argv != reinterpret_cast<TCHAR **>(1))) return 2;
+	}
 	return 0;
 }
 
@@ -137,7 +137,7 @@ static int test_success_after_controlled_empty_failure(void)
 	g_argc = 0;
 	g_crt_argv = NULL;
 	g_startup_result = -1;
-	g_write_startup_outputs = false;
+	g_startup_output_mask = 0;
 	if(get_mainargs(&argc, &argv)) return 1;
 	if((argc != 73) || (argv != reinterpret_cast<TCHAR **>(1))) return 2;
 
@@ -146,7 +146,7 @@ static int test_success_after_controlled_empty_failure(void)
 	g_argc = 0;
 	g_crt_argv = NULL;
 	g_startup_result = 0;
-	g_write_startup_outputs = true;
+	g_startup_output_mask = 7;
 	if(!get_mainargs(&argc, &argv)) return 3;
 	if((argc != 7) || (argv != g_argv)) return 4;
 	return 0;
@@ -159,7 +159,7 @@ static int test_success_status_requires_valid_shape(void)
 	g_argc = 0;
 	g_crt_argv = NULL;
 	g_startup_result = 0;
-	g_write_startup_outputs = true;
+	g_startup_output_mask = 7;
 	g_startup_argc = 0;
 	g_startup_argv = g_argv;
 	if(get_mainargs(&argc, &argv)) return 1;
@@ -232,7 +232,7 @@ static int test_concurrent_first_snapshot(void)
 	g_startup_result = 0;
 	g_startup_argc = 7;
 	g_startup_argv = g_argv;
-	g_write_startup_outputs = true;
+	g_startup_output_mask = 7;
 	g_delay_startup = true;
 	HANDLE threads[8] = {};
 	size_t started = 0;
