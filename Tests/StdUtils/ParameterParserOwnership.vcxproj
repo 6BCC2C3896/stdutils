@@ -55,8 +55,8 @@
     <PluginIncludeFolder>ansi</PluginIncludeFolder>
   </PropertyGroup>
   <PropertyGroup>
-    <OutDir>$(TEMP)\StdUtils-ParameterParserOwnership\$(Configuration)\</OutDir>
-    <IntDir>$(TEMP)\StdUtils-ParameterParserOwnership\$(Configuration)\obj\</IntDir>
+    <OutDir>$(LOCALAPPDATA)\StdUtils-ParameterParserOwnership\$(Configuration)\</OutDir>
+    <IntDir>$(LOCALAPPDATA)\StdUtils-ParameterParserOwnership\$(Configuration)\obj\</IntDir>
     <TargetName>ParameterParserOwnership</TargetName>
   </PropertyGroup>
   <ItemDefinitionGroup>

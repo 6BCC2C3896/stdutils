@@ -28,7 +28,7 @@ static int WINAPI record_message_box(HWND, LPCTSTR, LPCTSTR, UINT)
 	HANDLE file = CreateFile(g_marker, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
 	if(file != INVALID_HANDLE_VALUE)
 	{
-		static const char marker[] = "cleanup callback ran during process termination";
+		static const char marker[] = "cleanup callback ran during explicit unload";
 		DWORD written = 0;
 		WriteFile(file, marker, sizeof(marker) - 1, &written, NULL);
 		CloseHandle(file);

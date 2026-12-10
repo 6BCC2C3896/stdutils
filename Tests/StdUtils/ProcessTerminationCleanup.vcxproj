@@ -39,8 +39,8 @@
     <PluginIncludeFolder>ansi</PluginIncludeFolder>
   </PropertyGroup>
   <PropertyGroup>
-    <OutDir>$(TEMP)\StdUtils-ProcessTerminationCleanup\$(Configuration)\</OutDir>
-    <IntDir>$(TEMP)\StdUtils-ProcessTerminationCleanup\$(Configuration)\obj\</IntDir>
+    <OutDir>$(LOCALAPPDATA)\StdUtils-ProcessTerminationCleanup\$(Configuration)\</OutDir>
+    <IntDir>$(LOCALAPPDATA)\StdUtils-ProcessTerminationCleanup\$(Configuration)\obj\</IntDir>
     <TargetName>ProcessTerminationCleanup</TargetName>
   </PropertyGroup>
   <ItemDefinitionGroup>

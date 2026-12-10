@@ -39,8 +39,8 @@
     <PluginIncludeFolder>ansi</PluginIncludeFolder>
   </PropertyGroup>
   <PropertyGroup>
-    <OutDir>$(TEMP)\StdUtils-ParameterParserRuntime\$(Configuration)\</OutDir>
-    <IntDir>$(TEMP)\StdUtils-ParameterParserRuntime\$(Configuration)\obj\</IntDir>
+    <OutDir>$(LOCALAPPDATA)\StdUtils-ParameterParserRuntime\$(Configuration)\</OutDir>
+    <IntDir>$(LOCALAPPDATA)\StdUtils-ParameterParserRuntime\$(Configuration)\obj\</IntDir>
     <TargetName>ParameterParserRuntime</TargetName>
   </PropertyGroup>
   <ItemDefinitionGroup>

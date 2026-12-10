@@ -112,7 +112,7 @@ int _tmain(const int argc, TCHAR **const argv)
 		GlobalFree((HGLOBAL)stack);
 
 		char phase[80] = {};
-		_snprintf(phase, sizeof(phase) - 1, "round %d before unload", round);
+		_snprintf_s(phase, sizeof(phase), _TRUNCATE, "round %d before unload", round);
 		if(!verify_crt_table(phase, argv_global, argc_global, heap, msize, &first_table, &argv_bytes)) return 14;
 		if(!FreeLibrary(plugin)) return 15;
 		if(GetModuleHandle(resolved) != NULL)
@@ -120,7 +120,7 @@ int _tmain(const int argc, TCHAR **const argv)
 			fprintf(stderr, "round %d: StdUtils remains loaded after FreeLibrary\n", round);
 			return 16;
 		}
-		_snprintf(phase, sizeof(phase) - 1, "round %d after unload", round);
+		_snprintf_s(phase, sizeof(phase), _TRUNCATE, "round %d after unload", round);
 		if(!verify_crt_table(phase, argv_global, argc_global, heap, msize, &first_table, &argv_bytes)) return 17;
 	}
 	printf("RESULT cycles=%d retained_CRT_argv_blocks=1 retained_CRT_argv_bytes=%zu\n", CYCLE_COUNT, argv_bytes);

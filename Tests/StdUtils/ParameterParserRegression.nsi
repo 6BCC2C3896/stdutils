@@ -1,0 +1,56 @@
+!addincludedir "..\..\Include"
+!addplugindir "..\..\Plugins\Release_Unicode"
+!include "StdUtils.nsh"
+
+OutFile "ParameterParserRegression.exe"
+RequestExecutionLevel user
+SilentInstall silent
+
+!macro AssertEqual actual expected label
+  StrCmp `${actual}` `${expected}` +2 0
+  Abort "${label}"
+!macroend
+
+Section
+  Delete "$TEMP\StdUtils-ParameterParserRegression.ok"
+
+  ${StdUtils.TestParameter} $R0 "definitely_missing"
+  !insertmacro AssertEqual "$R0" "false" "TestParameter missing"
+  ${StdUtils.GetParameter} $R0 "definitely_missing" "fallback-value"
+  !insertmacro AssertEqual "$R0" "fallback-value" "GetParameter default"
+
+  ${StdUtils.TestParameter} $R0 "empty"
+  !insertmacro AssertEqual "$R0" "true" "empty parameter presence"
+  ${StdUtils.GetParameter} $R0 "empty" "fallback-value"
+  !insertmacro AssertEqual "$R0" "" "empty value distinct from missing"
+
+  ${StdUtils.TestParameter} $R0 "flag"
+  !insertmacro AssertEqual "$R0" "true" "flag-only presence"
+  ${StdUtils.GetParameter} $R0 "flag" "fallback-value"
+  !insertmacro AssertEqual "$R0" "" "flag-only empty value"
+
+  ${StdUtils.GetParameter} $R0 "dup" "fallback-value"
+  !insertmacro AssertEqual "$R0" "first" "first duplicate wins"
+  ${StdUtils.GetParameter} $R0 "EQ" "fallback-value"
+  !insertmacro AssertEqual "$R0" "a=b" "case insensitive name and first equals split"
+
+  ${StdUtils.ParameterCnt} $R0
+  StrCmp $R0 "error" 0 +2
+  Abort "ParameterCnt returned error"
+  IntCmp $R0 1 parameter_count_ok parameter_count_fail parameter_count_ok
+parameter_count_fail:
+  Abort "ParameterCnt did not include installer arguments"
+parameter_count_ok:
+  IntOp $R1 $R0 - 1
+  ${StdUtils.ParameterStr} $R2 $R1
+  StrCmp $R2 "error" 0 +2
+  Abort "last valid ParameterStr index failed"
+  ${StdUtils.ParameterStr} $R2 $R0
+  !insertmacro AssertEqual "$R2" "error" "ParameterStr count index must fail"
+  ${StdUtils.ParameterStr} $R2 -1
+  !insertmacro AssertEqual "$R2" "error" "ParameterStr negative index must fail"
+
+  FileOpen $R3 "$TEMP\StdUtils-ParameterParserRegression.ok" w
+  FileWrite $R3 "PASS"
+  FileClose $R3
+SectionEnd

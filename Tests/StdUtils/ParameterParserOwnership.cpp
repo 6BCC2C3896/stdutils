@@ -9,6 +9,7 @@ static int g_argc = 0;
 static int g_startup_calls = 0;
 static int g_startup_result = 0;
 static bool g_write_startup_outputs = true;
+static bool g_delay_startup = false;
 static int g_startup_argc = 7;
 
 #ifdef UNICODE
@@ -51,6 +52,7 @@ extern "C" int __cdecl __getmainargs(int *argc, char ***argv, char ***envp, int,
 #endif
 {
 	++g_startup_calls;
+	if(g_delay_startup) Sleep(1);
 	if(g_write_startup_outputs)
 	{
 		*argc = g_startup_argc;
@@ -203,13 +205,55 @@ static int test_parser_semantics_and_bounds(void)
 	if(commandline_get_raw(6, value, _countof(value))) return 12;
 	if(commandline_get_raw(INT_MAX, value, _countof(value))) return 13;
 	if(commandline_get_raw(0, NULL, 0)) return 14;
-	if(commandline_get_raw(0, value, 0)) return 15;
+	if(commandline_get_raw(0, NULL, _countof(value))) return 15;
+	if(commandline_get_raw(0, value, 0)) return 16;
 
 	struct guarded_buffer { TCHAR before; TCHAR value[1]; TCHAR after; } guarded;
 	guarded.before = T('L'); guarded.value[0] = T('x'); guarded.after = T('R');
-	if(!commandline_get_raw(0, guarded.value, _countof(guarded.value))) return 16;
-	if((guarded.value[0] != T('\0')) || (guarded.before != T('L')) || (guarded.after != T('R'))) return 17;
+	if(!commandline_get_raw(0, guarded.value, _countof(guarded.value))) return 17;
+	if((guarded.value[0] != T('\0')) || (guarded.before != T('L')) || (guarded.after != T('R'))) return 18;
 	return 0;
+}
+
+static DWORD WINAPI concurrent_snapshot_reader(LPVOID)
+{
+	for(int i = 0; i < 200; ++i)
+	{
+		if(commandline_get_cnt() != 6) return 1;
+	}
+	return 0;
+}
+
+static int test_concurrent_first_snapshot(void)
+{
+	g_argc = 0;
+	g_crt_argv = NULL;
+	g_startup_calls = 0;
+	g_startup_result = 0;
+	g_startup_argc = 7;
+	g_startup_argv = g_argv;
+	g_write_startup_outputs = true;
+	g_delay_startup = true;
+	HANDLE threads[8] = {};
+	size_t started = 0;
+	for(size_t i = 0; i < _countof(threads); ++i)
+	{
+		threads[i] = CreateThread(NULL, 0, concurrent_snapshot_reader, NULL, 0, NULL);
+		if(!threads[i]) break;
+		++started;
+	}
+	if(started > 0) WaitForMultipleObjects(static_cast<DWORD>(started), threads, TRUE, INFINITE);
+	int result = (started == _countof(threads)) ? 0 : 1;
+	for(size_t i = 0; i < started; ++i)
+	{
+		DWORD thread_result = DWORD(-1);
+		GetExitCodeThread(threads[i], &thread_result);
+		CloseHandle(threads[i]);
+		if(thread_result != 0) result = 2;
+	}
+	g_delay_startup = false;
+	if(result != 0) return result;
+	return (g_startup_calls == 1) ? 0 : 3;
 }
 
 int TEST_MAIN(void)
@@ -223,6 +267,7 @@ int TEST_MAIN(void)
 	g_argc = 7;
 	g_crt_argv = g_argv;
 	if(!rc) rc = test_parser_semantics_and_bounds();
+	if(!rc) rc = test_concurrent_first_snapshot();
 	DeleteCriticalSection(&g_pStdUtilsMutex);
 	if(rc)
 	{
