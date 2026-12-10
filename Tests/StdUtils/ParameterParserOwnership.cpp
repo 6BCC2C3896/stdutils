@@ -282,25 +282,27 @@ static int test_raw_null_destination(void)
 	return commandline_get_raw(0, NULL, 8) ? 1 : 0;
 }
 
-int TEST_MAIN(const int argc, TCHAR **const argv)
+int TEST_MAIN(void)
 {
 	InitializeCriticalSection(&g_pStdUtilsMutex);
+	TCHAR selected_test[64] = {};
+	const DWORD selected_length = GetEnvironmentVariable(T("STDUTILS_TEST_CASE"), selected_test, _countof(selected_test));
 	int rc = 0;
-	if(argc > 1)
+	if(selected_length > 0)
 	{
-		if(TEST_STR_CMP(argv[1], T("snapshot")) == 0)
+		if(TEST_STR_CMP(selected_test, T("snapshot")) == 0)
 		{
 			rc = test_partial_initialization_outputs();
 		}
-		else if(TEST_STR_CMP(argv[1], T("invalid-argc")) == 0)
+		else if(TEST_STR_CMP(selected_test, T("invalid-argc")) == 0)
 		{
 			rc = test_success_status_requires_valid_shape();
 		}
-		else if(TEST_STR_CMP(argv[1], T("raw-index")) == 0)
+		else if(TEST_STR_CMP(selected_test, T("raw-index")) == 0)
 		{
 			rc = test_raw_index_intmax();
 		}
-		else if(TEST_STR_CMP(argv[1], T("raw-buffer")) == 0)
+		else if(TEST_STR_CMP(selected_test, T("raw-buffer")) == 0)
 		{
 			rc = test_raw_null_destination();
 		}
