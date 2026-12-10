@@ -211,6 +211,32 @@ static int test_negative_argc_rejected(void)
 	return 0;
 }
 
+static int test_public_failure_mapping(void)
+{
+	g_argc = 0;
+	g_crt_argv = NULL;
+	g_startup_result = -1;
+	g_startup_output_mask = 1;
+	g_startup_argc = 7;
+	g_startup_argv = g_argv;
+	if(commandline_get_cnt() != -1) return 1;
+	TCHAR value[32] = { 0 };
+	if(commandline_get_arg(T("probe"), value, _countof(value))) return 2;
+	if(commandline_get_raw(0, value, _countof(value))) return 3;
+	return 0;
+}
+
+static int test_legacy_crt_result_ignored_for_valid_vector(void)
+{
+	g_argc = 0;
+	g_crt_argv = NULL;
+	g_startup_result = -1;
+	g_startup_output_mask = 3;
+	g_startup_argc = 7;
+	g_startup_argv = g_argv;
+	return (commandline_get_cnt() == 6) ? 0 : 1;
+}
+
 static int test_parser_semantics_and_bounds(void)
 {
 	TCHAR value[32] = { 0 };
@@ -314,6 +340,14 @@ int TEST_MAIN(void)
 		{
 			rc = test_negative_argc_rejected();
 		}
+		else if(TEST_STR_CMP(selected_test, T("public-failure")) == 0)
+		{
+			rc = test_public_failure_mapping();
+		}
+		else if(TEST_STR_CMP(selected_test, T("legacy-result")) == 0)
+		{
+			rc = test_legacy_crt_result_ignored_for_valid_vector();
+		}
 		else if(TEST_STR_CMP(selected_test, T("raw-index")) == 0)
 		{
 			rc = test_raw_index_intmax();
@@ -334,6 +368,8 @@ int TEST_MAIN(void)
 		if(!rc) rc = test_partial_initialization_outputs();
 		if(!rc) rc = test_success_after_controlled_empty_failure();
 		if(!rc) rc = test_success_status_requires_valid_shape();
+		if(!rc) rc = test_public_failure_mapping();
+		if(!rc) rc = test_legacy_crt_result_ignored_for_valid_vector();
 		g_argc = 7;
 		g_crt_argv = g_argv;
 		if(!rc) rc = test_parser_semantics_and_bounds();
