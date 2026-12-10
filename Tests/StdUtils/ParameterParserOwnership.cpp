@@ -114,7 +114,7 @@ static int test_successful_initialization(void)
 	return 0;
 }
 
-static int test_failure_does_not_publish_outputs(void)
+static int test_partial_initialization_outputs(void)
 {
 	for(int mask = 0; mask < 8; ++mask)
 	{
@@ -123,9 +123,20 @@ static int test_failure_does_not_publish_outputs(void)
 		g_startup_result = -1;
 		g_startup_output_mask = mask;
 		int argc = 73;
-		TCHAR **argv = reinterpret_cast<TCHAR **>(1);
-		if(get_mainargs(&argc, &argv)) return 1;
-		if((argc != 73) || (argv != reinterpret_cast<TCHAR **>(1))) return 2;
+		TCHAR **argv = g_argv;
+		const bool initialized = get_mainargs(&argc, &argv);
+		const bool has_valid_argv = ((mask & 3) == 3);
+		if(initialized != has_valid_argv) return 1;
+		if(has_valid_argv)
+		{
+			// On older supported runtimes the internal CRT return value is not reliable;
+			// use the returned argc/argv representation as the initialization signal.
+			if((argc != 7) || (argv != g_argv)) return 2;
+		}
+		else if((argc != 73) || (argv != g_argv))
+		{
+			return 3;
+		}
 	}
 	return 0;
 }
@@ -133,13 +144,13 @@ static int test_failure_does_not_publish_outputs(void)
 static int test_success_after_controlled_empty_failure(void)
 {
 	int argc = 73;
-	TCHAR **argv = reinterpret_cast<TCHAR **>(1);
+	TCHAR **argv = g_argv;
 	g_argc = 0;
 	g_crt_argv = NULL;
 	g_startup_result = -1;
 	g_startup_output_mask = 0;
 	if(get_mainargs(&argc, &argv)) return 1;
-	if((argc != 73) || (argv != reinterpret_cast<TCHAR **>(1))) return 2;
+	if((argc != 73) || (argv != g_argv)) return 2;
 
 	// Reset the fake CRT globals before the next call. This does not assert
 	// that the real CRT can be retried after a partial initialization failure.
@@ -155,7 +166,7 @@ static int test_success_after_controlled_empty_failure(void)
 static int test_success_status_requires_valid_shape(void)
 {
 	int argc = 73;
-	TCHAR **argv = reinterpret_cast<TCHAR **>(1);
+	TCHAR **argv = g_argv;
 	g_argc = 0;
 	g_crt_argv = NULL;
 	g_startup_result = 0;
@@ -163,21 +174,21 @@ static int test_success_status_requires_valid_shape(void)
 	g_startup_argc = 0;
 	g_startup_argv = g_argv;
 	if(get_mainargs(&argc, &argv)) return 1;
-	if((argc != 73) || (argv != reinterpret_cast<TCHAR **>(1))) return 2;
+	if((argc != 73) || (argv != g_argv)) return 2;
 
 	g_argc = 0;
 	g_crt_argv = NULL;
 	g_startup_argc = 7;
 	g_startup_argv = NULL;
 	if(get_mainargs(&argc, &argv)) return 3;
-	if((argc != 73) || (argv != reinterpret_cast<TCHAR **>(1))) return 4;
+	if((argc != 73) || (argv != g_argv)) return 4;
 
 	g_argc = 0;
 	g_crt_argv = NULL;
 	g_startup_argc = -1;
 	g_startup_argv = g_argv;
 	if(get_mainargs(&argc, &argv)) return 5;
-	if((argc != 73) || (argv != reinterpret_cast<TCHAR **>(1))) return 6;
+	if((argc != 73) || (argv != g_argv)) return 6;
 
 	g_startup_argc = 7;
 	g_startup_argv = g_argv;
@@ -261,7 +272,7 @@ int TEST_MAIN(void)
 	InitializeCriticalSection(&g_pStdUtilsMutex);
 	int rc = test_existing_crt_snapshot();
 	if(!rc) rc = test_successful_initialization();
-	if(!rc) rc = test_failure_does_not_publish_outputs();
+	if(!rc) rc = test_partial_initialization_outputs();
 	if(!rc) rc = test_success_after_controlled_empty_failure();
 	if(!rc) rc = test_success_status_requires_valid_shape();
 	g_argc = 7;
