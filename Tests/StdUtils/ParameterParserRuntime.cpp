@@ -3,6 +3,7 @@
 #include <stdio.h>
 
 static const int CYCLE_COUNT = 25;
+static const int CALLS_PER_LOAD = 1000;
 typedef void (__cdecl *parameter_count_t)(HWND, int, TCHAR *, stack_t **, extra_parameters *);
 typedef intptr_t (__cdecl *get_heap_handle_t)(void);
 typedef size_t (__cdecl *msize_t)(void *);
@@ -103,14 +104,17 @@ int _tmain(const int argc, TCHAR **const argv)
 		const parameter_count_t parameter_count = reinterpret_cast<parameter_count_t>(GetProcAddress(plugin, "ParameterCnt"));
 		if(!parameter_count) return 12;
 
-		stack_t *stack = NULL;
-		parameter_count(NULL, 1024, variables, &stack, &extra);
-		if((!stack) || (_tstoi(stack->text) != argc - 1))
+		for(int call = 0; call < CALLS_PER_LOAD; ++call)
 		{
-			fprintf(stderr, "round %d: ParameterCnt returned an unexpected result\n", round);
-			return 13;
+			stack_t *stack = NULL;
+			parameter_count(NULL, 1024, variables, &stack, &extra);
+			if((!stack) || (_tstoi(stack->text) != argc - 1))
+			{
+				fprintf(stderr, "round %d call %d: ParameterCnt returned an unexpected result\n", round, call);
+				return 13;
+			}
+			GlobalFree((HGLOBAL)stack);
 		}
-		GlobalFree((HGLOBAL)stack);
 
 		char phase[80] = {};
 		_snprintf_s(phase, sizeof(phase), _TRUNCATE, "round %d before unload", round);
@@ -124,6 +128,6 @@ int _tmain(const int argc, TCHAR **const argv)
 		_snprintf_s(phase, sizeof(phase), _TRUNCATE, "round %d after unload", round);
 		if(!verify_crt_table(phase, argv_global, argc_global, heap, msize, &first_table, &argv_bytes)) return 17;
 	}
-	printf("RESULT cycles=%d retained_CRT_argv_blocks=1 retained_CRT_argv_bytes=%zu\n", CYCLE_COUNT, argv_bytes);
+	printf("RESULT cycles=%d calls_per_load=%d retained_CRT_argv_blocks=1 retained_CRT_argv_bytes=%zu\n", CYCLE_COUNT, CALLS_PER_LOAD, argv_bytes);
 	return 0;
 }
