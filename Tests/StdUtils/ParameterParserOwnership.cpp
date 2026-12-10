@@ -237,6 +237,13 @@ static int test_legacy_crt_result_ignored_for_valid_vector(void)
 	return (commandline_get_cnt() == 6) ? 0 : 1;
 }
 
+static int test_negative_argc_public_count(void)
+{
+	g_argc = -1;
+	g_crt_argv = g_argv;
+	return (commandline_get_cnt() == -1) ? 0 : 1;
+}
+
 static int test_parser_semantics_and_bounds(void)
 {
 	TCHAR value[32] = { 0 };
@@ -348,6 +355,10 @@ int TEST_MAIN(void)
 		{
 			rc = test_legacy_crt_result_ignored_for_valid_vector();
 		}
+		else if(TEST_STR_CMP(selected_test, T("public-negative-argc")) == 0)
+		{
+			rc = test_negative_argc_public_count();
+		}
 		else if(TEST_STR_CMP(selected_test, T("raw-index")) == 0)
 		{
 			rc = test_raw_index_intmax();
@@ -370,6 +381,7 @@ int TEST_MAIN(void)
 		if(!rc) rc = test_success_status_requires_valid_shape();
 		if(!rc) rc = test_public_failure_mapping();
 		if(!rc) rc = test_legacy_crt_result_ignored_for_valid_vector();
+		if(!rc) rc = test_negative_argc_public_count();
 		g_argc = 7;
 		g_crt_argv = g_argv;
 		if(!rc) rc = test_parser_semantics_and_bounds();
