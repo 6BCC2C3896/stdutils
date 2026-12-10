@@ -48,20 +48,31 @@ extern RTL_CRITICAL_SECTION g_pStdUtilsMutex;
 ///////////////////////////////////////////////////////////////////////////////
 
 #define ARGS_INITIALIZED(_argc,_argv) \
-	((*(_argc) != 0) && (*(_argv)) && ((*(_argv))[0]))
+	((*(_argc) >= 1) && (*(_argv)) && ((*(_argv))[0]))
 
 static bool get_mainargs(int *const p_argc, TCHAR ***const p_argv)
 {
+	if((p_argc == NULL) || (p_argv == NULL))
+	{
+		return false;
+	}
+
 	MutexLocker locker(&g_pStdUtilsMutex);
-	*p_argc = __ARGC;
-	*p_argv = __ARGV;
-	if (!ARGS_INITIALIZED(p_argc, p_argv))
+	int argc = __ARGC;
+	TCHAR **argv = __ARGV;
+	if(!ARGS_INITIALIZED(&argc, &argv))
 	{
 		TCHAR **p_envptr = NULL;
 		_startupinfo si = { 0 };
-		__GETMAINARGS(p_argc, p_argv, &p_envptr, 0, &si); /* __getmainargs() does not return a value on old Windows versions! */
-		return ARGS_INITIALIZED(p_argc, p_argv);
+		// Keep the legacy path for older Windows versions where this internal CRT routine has no reliable return value.
+		__GETMAINARGS(&argc, &argv, &p_envptr, 0, &si);
 	}
+	if(!ARGS_INITIALIZED(&argc, &argv))
+	{
+		return false;
+	}
+	*p_argc = argc;
+	*p_argv = argv;
 	return true;
 }
 
@@ -120,7 +131,7 @@ static bool try_parse_arg(const TCHAR *const argstr, const TCHAR *const arg_name
 		else
 		{
 			const size_t arg_len = STRLEN(arg_name);
-			if((separator - arg_offset == arg_len) && (STRNICMP(arg_offset, arg_name, arg_len) == 0))
+			if((static_cast<size_t>(separator - arg_offset) == arg_len) && (STRNICMP(arg_offset, arg_name, arg_len) == 0))
 			{
 				if(dest_buff && (dest_size > 0))
 				{
@@ -178,22 +189,24 @@ int commandline_get_cnt(void)
 
 bool commandline_get_raw(const int index, TCHAR *const dest_buff, const size_t dest_size)
 {
-	if(index >= 0)
+	if((index < 0) || (!dest_buff) || (dest_size == 0))
 	{
-		TCHAR **argv = NULL;
-		int argc = 0;
-		if(get_mainargs(&argc, &argv))
-		{
-			const int actual_index = index + 1;
-			if(actual_index < argc)
-			{
-				STRNCPY(dest_buff, argv[actual_index], dest_size);
-				dest_buff[dest_size-1] = T('\0');
-				return true;
-			}
-		}
+		return false;
 	}
-	return false;
+	TCHAR **argv = NULL;
+	int argc = 0;
+	if(!get_mainargs(&argc, &argv))
+	{
+		return false;
+	}
+	if(index >= (argc - 1))
+	{
+		return false;
+	}
+	const int actual_index = index + 1;
+	STRNCPY(dest_buff, argv[actual_index], dest_size);
+	dest_buff[dest_size - 1] = T('\0');
+	return true;
 }
 
 const TCHAR *commandline_get_all(void)
